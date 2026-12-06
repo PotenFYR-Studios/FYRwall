@@ -7,11 +7,11 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/PotenFYR-Studios/FYRwall/ci.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1c1e26&color=2ea043)](https://github.com/PotenFYR-Studios/FYRwall/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/PotenFYR-Studios/FYRwall?style=for-the-badge&logo=github&logoColor=white&label=Release&labelColor=1c1e26&color=eac54f)](https://github.com/PotenFYR-Studios/FYRwall/releases)
 [![Docker](https://img.shields.io/badge/ghcr.io-fyrwall-2496ED?style=for-the-badge&logo=docker&logoColor=white&labelColor=1c1e26)](https://github.com/PotenFYR-Studios/FYRwall/pkgs/container/fyrwall)
-[![Docs](https://img.shields.io/badge/Docs-github.com/PotenFYR-Studios/FYRwall-8b5cf6?style=for-the-badge&logo=readme&logoColor=white&labelColor=1c1e26)](https://github.com/PotenFYR-Studios/FYRwall/)
+[![Docs](https://img.shields.io/badge/Docs-docs.potenfyr.in-8b5cf6?style=for-the-badge&logo=readme&logoColor=white&labelColor=1c1e26)](https://docs.potenfyr.in/repo/fyrwall)
 [![License](https://img.shields.io/badge/License-Apache--2.0%20%2B%20Commons%20Clause-2ea043?style=for-the-badge&logo=apache&logoColor=white&labelColor=1c1e26)](https://github.com/PotenFYR-Studios/FYRwall/blob/master/LICENSE)
 [![View](https://komarev.com/ghpvc/?username=PotenFYR-Studios-FYRwall&color=ec4899&style=for-the-badge&label=VIEW&labelColor=1c1e26)](https://github.com/PotenFYR-Studios/FYRwall)
 
-[Overview](#overview) · [Install](#install) · [Quick Start](#quick-start) · [Docker](#docker) · [Docs](https://github.com/PotenFYR-Studios/FYRwall/) · [Extensions](#extensions) · [Releases](https://github.com/PotenFYR-Studios/FYRwall/releases)
+[Overview](#overview) · [Install](#install) · [Quick Start](#quick-start) · [Docker](#docker) · [Docs](https://docs.potenfyr.in/repo/fyrwall) · [Extensions](#extensions) · [Releases](https://github.com/PotenFYR-Studios/FYRwall/releases)
 
 ```bash
 curl -fsSL https://github.com/PotenFYR-Studios/FYRwall/releases/latest/download/install.sh | sudo sh
@@ -527,14 +527,14 @@ Matrix covers Debian (bookworm, bullseye), Ubuntu, Alpine (musl), Fedora, Rocky,
 
 ## Docs site
 
-Full documentation lives at [github.com/PotenFYR-Studios/FYRwall](https://github.com/PotenFYR-Studios/FYRwall/) with installation, configuration, operation, security model, architecture, safety and restore points, extension development, updating and troubleshooting guides. Built with Vite + React + TypeScript via bun; every route is prerendered to real HTML with per-route titles, canonical URLs, Open Graph and JSON-LD structured data (sitemap, robots included). The github.io path keeps working as a redirect.
+Full documentation lives at [github.com/PotenFYR-Studios/FYRwall](https://docs.potenfyr.in/repo/fyrwall) with installation, configuration, operation, security model, architecture, safety and restore points, extension development, updating and troubleshooting guides. Built with Vite + React + TypeScript via bun; every route is prerendered to real HTML with per-route titles, canonical URLs, Open Graph and JSON-LD structured data (sitemap, robots included). The github.io path keeps working as a redirect.
 
 ## ⭐ Star History
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=potenfyr-studios/fyrwall&type=Date&theme=dark" />
-  <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=potenfyr-studios/fyrwall&type=Date" />
-  <img alt="Star history chart for FYRwall" src="https://api.star-history.com/svg?repos=potenfyr-studios/fyrwall&type=Date" width="80%" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=PotenFYR-Studios/FYRwall&type=Date&theme=dark" />
+  <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=PotenFYR-Studios/FYRwall&type=Date" />
+  <img alt="Star history chart for FYRwall" src="https://api.star-history.com/svg?repos=PotenFYR-Studios/FYRwall&type=Date" width="80%" />
 </picture>
 
 Live FYRwall star chart, served by [star-history.com](https://star-history.com).
@@ -556,9 +556,9 @@ Contributions make the open-source community such an amazing place to learn, ins
 </a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PotenFYR-Studios/FYRwall/output/github-snake-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/PotenFYR-Studios/FYRwall/output/github-snake.svg" />
-  <img alt="Contribution snake animation" src="https://raw.githubusercontent.com/PotenFYR-Studios/FYRwall/output/github-snake.svg" width="100%" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PotenFYR-Studios/.github/output/github-snake-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/PotenFYR-Studios/.github/output/github-snake.svg" />
+  <img alt="Contribution snake animation" src="https://raw.githubusercontent.com/PotenFYR-Studios/.github/output/github-snake.svg" width="100%" />
 </picture>
 
 ---
@@ -571,21 +571,20 @@ FYRwall is fully offline-capable: no CDN assets, no telemetry, no external calls
 
 ---
 
-## License
+## 📜 License
 
-FYRwall is licensed under **Apache-2.0 with Commons Clause**.
+**FYRwall** is licensed under the **Apache License 2.0** with the **Commons Clause** condition, kept as two files:
 
-- Free to use, study, modify, self-host and redistribute
-- Commercial use is welcome: embedding FYRwall as a feature inside a
-  larger product or service is explicitly allowed
-- What is NOT allowed: selling FYRwall itself - offering the software,
-  or a service whose value derives entirely or substantially from it,
-  as a paid product (this includes managed-hosting-of-FYRwall alone)
+| File | What it holds |
+|:---|:---|
+| [`LICENSE`](LICENSE) | The Apache License 2.0, full and unmodified text |
+| [`COMMONS-CLAUSE`](COMMONS-CLAUSE) | The Commons Clause v1.0 condition that applies on top of it |
 
-This matches the whole PotenFYR-Studios org: the tool stays open and
-auditable, and nobody gets to resell it as-is. The [LICENSE](LICENSE) file
-(https://github.com/PotenFYR-Studios/FYRwall/blob/master/LICENSE) is the
-authoritative legal text; this section is a plain-English summary.
+- ✅ **Free** to use, study, fork, modify, self-host and redistribute, including commercially and inside larger products or services you build around it.
+- ❌ **Not allowed:** selling FYRwall itself, or a product or service whose value derives entirely or substantially from it (paid hosting of FYRwall alone included).
+- ❌ Using PotenFYR names, logos or trademarks to imply endorsement (Apache-2.0 §6).
+
+The two files are the authoritative legal text; this section is a plain-English summary. A longer breakdown lives on the [docs site](https://docs.potenfyr.in/repo/fyrwall/license).
 
 ### Restrictions at a glance
 
@@ -617,7 +616,7 @@ are fine. Questions or a commercial exception: [contact the org](https://potenfy
 [![GitHub](https://img.shields.io/badge/GitHub-PotenFYR--Studios-181717?style=for-the-badge&logo=github&logoColor=white&labelColor=1c1e26)](https://github.com/PotenFYR-Studios)
 [![Website](https://img.shields.io/badge/Website-potenfyr.in-8b5cf6?style=for-the-badge&logo=googlechrome&logoColor=white&labelColor=1c1e26)](https://potenfyr.in/)
 [![Community](https://img.shields.io/badge/Community-Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=1c1e26)](https://discord.com/invite/zUaN2FPBec)
-[![Docs](https://img.shields.io/badge/Docs-github.com/PotenFYR-Studios/FYRwall-f97316?style=for-the-badge&logo=readme&logoColor=white&labelColor=1c1e26)](https://github.com/PotenFYR-Studios/FYRwall/)
+[![Docs](https://img.shields.io/badge/Docs-docs.potenfyr.in-f97316?style=for-the-badge&logo=readme&logoColor=white&labelColor=1c1e26)](https://docs.potenfyr.in/repo/fyrwall)
 
 <!-- markdownlint-disable -->
 <div align="center">
