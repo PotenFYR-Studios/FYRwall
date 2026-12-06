@@ -49,7 +49,7 @@ export default function About() {
           Full legal text: the LICENSE file in the installation, or{" "}
           <a
             className="text-orange-400 hover:underline"
-            href="https://github.com/PotenFYR-Studios/FYRwall/blob/main/LICENSE"
+            href="https://github.com/PotenFYR-Studios/FYRwall/blob/master/LICENSE"
             target="_blank"
             rel="noopener noreferrer"
           >
