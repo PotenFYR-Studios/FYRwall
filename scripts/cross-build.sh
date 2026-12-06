@@ -38,7 +38,7 @@ for entry in "${PLATFORMS[@]}"; do
   GOOS="$GOOS" GOARCH="$GOARCH" CGO_ENABLED=0 \
     go build -trimpath -ldflags "$LDFLAGS" -o "$WORK/fyrwall" ./cmd/fyrwall
   # Asset and service files.
-  cp README.md LICENSE "$WORK/" 2>/dev/null || true
+  cp README.md LICENSE COMMONS-CLAUSE "$WORK/" 2>/dev/null || true
   mkdir -p "$WORK/packaging/systemd"
   cp packaging/systemd/*.service "$WORK/packaging/systemd/" 2>/dev/null || true
   cp packaging/config.example.yaml "$WORK/" 2>/dev/null || true
