@@ -1,5 +1,5 @@
 import { Routes, Route, NavLink, Navigate, useLocation } from "react-router-dom";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { LogOut } from "lucide-react";
 
 import Dashboard from "./pages/Dashboard";
 import Rules from "./pages/Rules";
@@ -43,7 +43,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-10 border-b border-zinc-800 bg-zinc-950/90 px-6 py-3 backdrop-blur-sm">
         <div className="mx-auto flex max-w-7xl items-center gap-6">
           <span className="flex items-center gap-2 font-bold text-lg">
-            <ShieldCheck className="h-5 w-5 text-fyr-500" />
+            <img alt="" width="28" height="28" src="/favicon.png" />
             <ShimmerText>FYRwall</ShimmerText>
           </span>
           <nav className="flex gap-1">

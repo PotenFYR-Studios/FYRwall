@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/logo.png" width="88" height="88" alt="FYRwall logo"></p>
+
 <div align="center">
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:8b5cf6,50:ec4899,100:f97316&height=220&section=header&text=FYRwall&fontSize=52&fontColor=ffffff&fontAlignY=34&desc=Safe%20firewall%20management%20for%20Linux.%20Every%20change%20verified%2C%20every%20mistake%20rolled%20back.&descSize=18&descAlignY=55&animation=twinkling" width="100%" alt="FYRwall banner"/>
@@ -20,6 +22,16 @@ curl -fsSL https://github.com/PotenFYR-Studios/FYRwall/releases/latest/download/
 </div>
 
 ---
+
+<!-- walkthrough -->
+## Visual walkthrough
+
+Check the policy owner and default actions, then inspect the rules table. The UI uses sample data.
+
+[![Firewall status followed by rules table](docs/assets/walkthrough.gif)](https://docs.potenfyr.in/repo/fyrwall/)
+
+[1. Firewall status](docs/assets/preview.png) · [2. Rules table](docs/assets/detail.png) · [Open documentation](https://docs.potenfyr.in/repo/fyrwall/)
+<!-- /walkthrough -->
 
 ## Overview
 

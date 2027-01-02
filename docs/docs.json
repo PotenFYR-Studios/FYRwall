@@ -1,0 +1,702 @@
+{
+  "$schema": "https://docs.potenfyr.in/docs.schema.json",
+  "category": "Security & APIs",
+  "pages": [
+    {
+      "slug": "overview",
+      "title": "FYRwall",
+      "summary": "A web dashboard for UFW and iptables policy management.",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Architecture"
+        },
+        {
+          "type": "architecture",
+          "stages": [
+            "Web console",
+            "Local API",
+            "Firewall backend"
+          ]
+        },
+        {
+          "type": "source",
+          "path": "web/src/app.tsx",
+          "text": "Explore the implementation"
+        },
+        {
+          "type": "heading",
+          "text": "Configuration"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Setting",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "server.bind",
+              "Choose the listener address."
+            ],
+            [
+              "server.port",
+              "Choose the console port."
+            ]
+          ]
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "text": "server:\n  bind: \"127.0.0.1\"\n  port: 7443"
+        },
+        {
+          "type": "source",
+          "path": "packaging/config.example.yaml",
+          "text": "Configuration reference"
+        },
+        {
+          "type": "heading",
+          "text": "Verification"
+        },
+        {
+          "type": "details",
+          "title": "How do I check the result?",
+          "text": "Open the console locally and compare its reported status with the host. Review existing rules before making changes."
+        },
+        {
+          "type": "heading",
+          "text": "Workflows"
+        },
+        {
+          "type": "source",
+          "path": ".github/workflows/ci.yml",
+          "text": "CI"
+        },
+        {
+          "type": "source",
+          "path": ".github/workflows/docker.yml",
+          "text": "Docker"
+        },
+        {
+          "type": "source",
+          "path": ".github/workflows/release.yml",
+          "text": "Release"
+        }
+      ]
+    },
+    {
+      "slug": "operator-guide",
+      "title": "Check a host before connecting the dashboard",
+      "summary": "Follow a first run, verify the result and diagnose a common failure in FYRwall.",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Before you start"
+        },
+        {
+          "type": "paragraph",
+          "text": "Use a test Linux host and a release binary matching its architecture. Run the three read-only checks below in the directory containing the binary."
+        },
+        {
+          "type": "heading",
+          "text": "First run"
+        },
+        {
+          "type": "paragraph",
+          "text": "Review the selected backend, policy owner and current defaults. Compare the console address and port with /etc/fyrwall/config.yaml and the service environment."
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "./fyrwall doctor\n./fyrwall preflight\n./fyrwall status"
+        },
+        {
+          "type": "heading",
+          "text": "Check the result"
+        },
+        {
+          "type": "paragraph",
+          "text": "Open the configured local dashboard and compare the Rules view with status. Resolve ownership conflicts and confirm a recovery path before considering any policy change."
+        },
+        {
+          "type": "details",
+          "title": "Rules appear read-only",
+          "text": "Check the agent and preflight report. Confirm which manager owns the policy. Leave conflict protection enabled while identifying the controlling service."
+        },
+        {
+          "type": "source",
+          "path": "packaging/config.example.yaml",
+          "text": "Configuration reference"
+        }
+      ]
+    },
+    {
+      "slug": "system-design",
+      "title": "Architecture and settings",
+      "summary": "Trace FYRwall through its implementation and identify the settings that change the result.",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "How the parts fit together"
+        },
+        {
+          "type": "architecture",
+          "stages": [
+            "Web request",
+            "Local server",
+            "Firewall manager",
+            "Backend status"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "The console communicates with the server. The local agent handles firewall operations through the selected backend. Manager checks detect ownership conflicts. The dashboard may be accessible while the agent is unavailable, so validate both paths."
+        },
+        {
+          "type": "heading",
+          "text": "Settings and behavior"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Control",
+            "What to check"
+          ],
+          "rows": [
+            [
+              "server.bind",
+              "The default 127.0.0.1 limits access to the host."
+            ],
+            [
+              "server.port",
+              "The packaged example uses port 7443."
+            ],
+            [
+              "firewall.backend",
+              "Automatic detection or a selected supported backend."
+            ],
+            [
+              "firewall.safe_apply_timeout_seconds",
+              "Review the confirmation interval before any approved change."
+            ],
+            [
+              "restore_points.auto_enabled",
+              "Check automatic snapshot creation and retention."
+            ],
+            [
+              "database.driver",
+              "Select the storage backend and preserve its data during upgrades."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Implementation map"
+        },
+        {
+          "type": "source",
+          "text": "Command dispatch",
+          "path": "cmd/fyrwall/main.go"
+        },
+        {
+          "type": "source",
+          "text": "Backend coordination",
+          "path": "internal/firewall/manager.go"
+        },
+        {
+          "type": "source",
+          "text": "Ownership conflict checks",
+          "path": "internal/firewall/conflicts.go"
+        },
+        {
+          "type": "source",
+          "text": "Rule parsing",
+          "path": "internal/firewall/iptables/parser.go"
+        }
+      ]
+    },
+    {
+      "slug": "variable-catalog",
+      "title": "Configuration reference",
+      "summary": "Inspect the settings in packaging/config.example.yaml by section. These are the checked-in examples, not the active configuration of a running server.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Compare these values with the file shipped on this branch before editing your deployment. Lists are summarized by length. Check the original file for ordering and nested entries."
+        },
+        {
+          "type": "source",
+          "text": "Open the complete configuration",
+          "path": "packaging/config.example.yaml"
+        },
+        {
+          "type": "heading",
+          "text": "server"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "server.bind",
+              "string",
+              "127.0.0.1"
+            ],
+            [
+              "server.port",
+              "number",
+              "7443"
+            ],
+            [
+              "server.public_url",
+              "string",
+              "Blank"
+            ],
+            [
+              "server.trusted_proxies",
+              "List",
+              "0 entries"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "tls"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "tls.enabled",
+              "boolean",
+              "false"
+            ],
+            [
+              "tls.cert_file",
+              "string",
+              "Blank"
+            ],
+            [
+              "tls.key_file",
+              "string",
+              "Blank"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "database"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "database.driver",
+              "string",
+              "sqlite"
+            ],
+            [
+              "database.sqlite_path",
+              "string",
+              "/var/lib/fyrwall/fyrwall.db"
+            ],
+            [
+              "database.postgres_dsn",
+              "string",
+              "Blank"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "firewall"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "firewall.backend",
+              "string",
+              "auto"
+            ],
+            [
+              "firewall.safe_apply_timeout_seconds",
+              "number",
+              "60"
+            ],
+            [
+              "firewall.allow_write_on_manager_conflict",
+              "boolean",
+              "false"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "service"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "service.autostart",
+              "boolean",
+              "true"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "logging"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "logging.level",
+              "string",
+              "info"
+            ],
+            [
+              "logging.format",
+              "string",
+              "json"
+            ],
+            [
+              "logging.file_enabled",
+              "boolean",
+              "true"
+            ],
+            [
+              "logging.file_path",
+              "string",
+              "/var/log/fyrwall/fyrwall.log"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "restore_points"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "restore_points.auto_enabled",
+              "boolean",
+              "true"
+            ],
+            [
+              "restore_points.retain_automatic",
+              "number",
+              "50"
+            ],
+            [
+              "restore_points.retain_manual",
+              "number",
+              "20"
+            ],
+            [
+              "restore_points.retention_days",
+              "number",
+              "365"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "security"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "security.session_idle_timeout_minutes",
+              "number",
+              "30"
+            ],
+            [
+              "security.login_rate_limit_per_minute",
+              "number",
+              "5"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "agent"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "agent.server_url",
+              "string",
+              "Blank"
+            ],
+            [
+              "agent.enrollment_token",
+              "string",
+              "Blank"
+            ],
+            [
+              "agent.credential_file",
+              "string",
+              "See sample file"
+            ],
+            [
+              "agent.id_file",
+              "string",
+              "/var/lib/fyrwall/agent-id"
+            ],
+            [
+              "agent.display_name",
+              "string",
+              "Blank"
+            ],
+            [
+              "agent.labels",
+              "List",
+              "0 entries"
+            ],
+            [
+              "agent.groups",
+              "List",
+              "0 entries"
+            ],
+            [
+              "agent.site",
+              "string",
+              "Blank"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "delivery-guide",
+      "title": "Tests and delivery",
+      "summary": "Run local checks and understand how changes to FYRwall reach users.",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Local checks"
+        },
+        {
+          "type": "paragraph",
+          "text": "Run from the repository root in a clean checkout with the project toolchain installed."
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "go test -count=1 ./internal/firewall/..."
+        },
+        {
+          "type": "paragraph",
+          "text": "Run integration cases in the project's disposable container environment. Compare the UFW and iptables fixtures before attributing a difference to the dashboard."
+        },
+        {
+          "type": "source",
+          "text": "Inspect the check or its implementation",
+          "path": "internal/firewall/firewall_test.go"
+        },
+        {
+          "type": "heading",
+          "text": "Automation triggers"
+        },
+        {
+          "type": "paragraph",
+          "text": "The image workflow publishes containers separately from the binary release. A master push can refresh assets for the existing VERSION. Check architecture and binary checksums before rolling out an update."
+        },
+        {
+          "type": "source",
+          "text": "CI",
+          "path": ".github/workflows/ci.yml"
+        },
+        {
+          "type": "paragraph",
+          "text": "Triggered by push (branches master) · pull request · workflow dispatch."
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Job",
+            "Requires",
+            "Selected steps or reusable workflow"
+          ],
+          "rows": [
+            [
+              "test",
+              "No prerequisite job",
+              "go vet / go test (race)"
+            ],
+            [
+              "container-test",
+              "No prerequisite job",
+              "Build test image (cached) / Run test suite in container (offline, read-only)"
+            ],
+            [
+              "cross-compile",
+              "No prerequisite job",
+              "Build every supported linux arch / Vet 32-bit targets"
+            ],
+            [
+              "frontend",
+              "No prerequisite job",
+              "Build web UI"
+            ]
+          ]
+        },
+        {
+          "type": "source",
+          "text": "Docker",
+          "path": ".github/workflows/docker.yml"
+        },
+        {
+          "type": "paragraph",
+          "text": "Triggered by push (branches master / tags v*) · workflow dispatch."
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Job",
+            "Requires",
+            "Selected steps or reusable workflow"
+          ],
+          "rows": [
+            [
+              "docker",
+              "No prerequisite job",
+              "Determine version and mode / Extract metadata / Build and push (amd64 + arm64)"
+            ]
+          ]
+        },
+        {
+          "type": "source",
+          "text": "Release",
+          "path": ".github/workflows/release.yml"
+        },
+        {
+          "type": "paragraph",
+          "text": "Triggered by push (branches master / tags v*) · workflow dispatch."
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Job",
+            "Requires",
+            "Selected steps or reusable workflow"
+          ],
+          "rows": [
+            [
+              "release",
+              "No prerequisite job",
+              "Generate release notes / Publish release (version tag) / Refresh existing release (same version, new commits)"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Inspect a run"
+        },
+        {
+          "type": "steps",
+          "items": [
+            "Open Actions and match the branch and commit to the change you are checking.",
+            "Inspect the first failed job and its prerequisites. A skipped job may have a branch filter or a failed dependency.",
+            "For published artifacts, compare the revision and filename with the release or deployment record before distributing it."
+          ]
+        },
+        {
+          "type": "link",
+          "text": "View workflow runs",
+          "href": "https://github.com/PotenFYR-Studios/FYRwall/actions"
+        },
+        {
+          "type": "link",
+          "text": "Browse release history",
+          "href": "https://github.com/PotenFYR-Studios/FYRwall/releases"
+        }
+      ]
+    },
+    {
+      "slug": "walkthrough",
+      "title": "FYRwall walkthrough",
+      "summary": "Check the policy owner and default actions, then inspect the rules table. The UI uses sample data.",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Firewall status"
+        },
+        {
+          "type": "paragraph",
+          "text": "Review the firewall backend, active rule count and policy owner on the dashboard before inspecting any rules."
+        },
+        {
+          "type": "image",
+          "src": "assets/preview.png",
+          "alt": "FYRwall · Firewall status"
+        },
+        {
+          "type": "heading",
+          "text": "Rules table"
+        },
+        {
+          "type": "paragraph",
+          "text": "Open Rules to inspect the target host, direction, protocol and source for each entry. The screenshot uses a local fixture."
+        },
+        {
+          "type": "image",
+          "src": "assets/detail.png",
+          "alt": "FYRwall · Rules table"
+        }
+      ]
+    }
+  ],
+  "logo": "assets/logo.png"
+}

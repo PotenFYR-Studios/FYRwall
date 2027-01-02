@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="base" x2=".35" y2="1"><stop stop-color="#ff7438" stop-opacity=".24"/><stop offset="1" stop-color="#ff7438" stop-opacity=".035"/></linearGradient>
+    <linearGradient id="face" x2=".55" y2="1"><stop stop-color="white"/><stop offset=".42" stop-color="#ff7438"/><stop offset="1" stop-color="#ff7438" stop-opacity=".76"/></linearGradient>
+    <linearGradient id="edge" x2=".8" y2="1"><stop stop-color="#ff7438"/><stop offset=".9" stop-color="#ff7438" stop-opacity=".18"/></linearGradient>
+  </defs>
+  <rect x="1" y="1" width="98" height="98" rx="23" fill="#090f20"/>
+  <rect x="1" y="1" width="98" height="98" rx="23" fill="url(#base)" stroke="url(#edge)" stroke-width="1.6"/>
+  <g transform="translate(6 6) scale(.88)">
+    <path fill="url(#face)" d="M21 52Q13 38 33 22L34 38Q51 26 48 6Q68 17 67 37L78 26Q87 43 79 52ZM12 58H45V71H12ZM51 58H88V71H51ZM19 77H61V89H19ZM67 77H81V89H67Z"/>
+    <path fill="#ff7438" d="M37 52Q39 46 55 30L65 52ZM12 58H45V71H12ZM67 77H81V89H67Z"/>
+  </g>
+</svg>
