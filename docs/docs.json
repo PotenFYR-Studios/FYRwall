@@ -696,6 +696,1133 @@
           "alt": "FYRwall · Rules table"
         }
       ]
+    },
+    {
+      "slug": "architecture",
+      "title": "Architecture",
+      "summary": "The diagram below is the implemented control-plane architecture. Browser (React, embedded)",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "The diagram below is the implemented control-plane architecture. Browser (React, embedded)"
+        },
+        {
+          "type": "code",
+          "language": "text",
+          "text": "| v fyrwall-server (unprivileged control plane)\n  +-- local Unix socket --> co-located agent (optional)\n  +-- outbound authenticated sessions from remote agents"
+        },
+        {
+          "type": "paragraph",
+          "text": "v UFW / iptables / nftables The agent belongs on every machine whose firewall FYRwall manages. Installing an agent beside fyrwall-server is supported as a deployment concept: the central server then appears as another managed target and can manage its own host firewall. This should be an explicit install and enrollment operation, not silent code injection. fyrwall-server routes local firewall reads and mutations through the typed Unix socket. Remote agents enroll with single-use tokens, store a per-agent credential, and maintain restart-safe outbound long-poll sessions. Commands and results are persisted in SQLite so server restarts do not lose queued work."
+        },
+        {
+          "type": "heading",
+          "text": "Target agent model"
+        },
+        {
+          "type": "paragraph",
+          "text": "Each target agent detects the active firewall owner and routes normalized rule transactions to the matching UFW or iptables adapter. The server sends policy intent, never shell commands. Agent operations stay typed and allowlisted, and each target performs validation, snapshot, apply, verification, and rollback locally so a server disconnect cannot leave a half-applied transaction. Agents establish outbound connections to the control plane. Managed hosts need no inbound management port. Enrollment uses short-lived, single-use tokens followed by per-agent client certificates plus hashed bearer credentials. Certificates rotate automatically before expiry and can be revoked from the Fleet UI."
+        },
+        {
+          "type": "heading",
+          "text": "Realtime synchronization design"
+        },
+        {
+          "type": "paragraph",
+          "text": "Near-realtime fleet state uses authenticated long polling rather than UI polling alone. Every update carries an agent ID, monotonic sequence number, state hash, and policy revision. Each poll refreshes the full normalized status and rule snapshot. Sequence checks reject stale state, while persisted pending results and timed delivery recovery reconcile reconnects. Poll cadence provides online/offline status without mistaking silence for synchronized state. This model enables: - near-realtime rule, health, ownership, and agent status in one dashboard"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "drift detection when local tools or automation change a target outside FYRwall",
+            "safe offline behavior: existing firewall rules continue working while the control plane is unavailable",
+            "per-target or group policy rollout with staged batches, failure budgets, and durable command/result tracking",
+            "centralized audit history with target identity and local apply evidence",
+            "version and capability negotiation across mixed distributions and backends",
+            "fleet-wide inventory for backend type, kernel, distribution, agent version, health, policy revision, and last-seen time",
+            "reusable labels and groups for sites, environments, applications, and owners",
+            "fast incident response through scoped emergency rules and verified rollback"
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Backend abstraction"
+        },
+        {
+          "type": "paragraph",
+          "text": "One FirewallBackend interface; UFW and iptables adapters implement it. Detectors resolve ownership: UFW, IPTABLES_LEGACY, IPTABLES_NFT, FIREWALLD, NFTABLES_NATIVE, MULTIPLE_CONFLICTING, NONE, UNKNOWN. Writes are blocked on conflict until an admin explicitly acknowledges."
+        },
+        {
+          "type": "heading",
+          "text": "Transaction pipeline authorize, lock, validate, conflict-check, snapshot, apply, re-read,"
+        },
+        {
+          "type": "paragraph",
+          "text": "verify (hash compare), commit metadata, release lock. Any failure after snapshot triggers automatic rollback; failed rollback raises a CRITICAL notification."
+        },
+        {
+          "type": "heading",
+          "text": "Storage"
+        },
+        {
+          "type": "paragraph",
+          "text": "SQLite (pure-Go driver, WAL, tuned pragmas, single-writer pooling) is the storage engine. No external database infrastructure required; fully offline-capable. The config schema reserves a postgres driver option (with a required DSN) for an upcoming backend."
+        },
+        {
+          "type": "heading",
+          "text": "Databases Local SQLite is the tuned default (zero config)."
+        },
+        {
+          "type": "paragraph",
+          "text": "Connection pooling, busy timeouts and integrity checks are built in. The config schema accepts postgres as a driver value, reserved for an upcoming backend; SQLite remains the supported engine today. Next: Safety and Restore Points · Security Model"
+        }
+      ]
+    },
+    {
+      "slug": "configuration",
+      "title": "Configuration",
+      "summary": "FYRwall reads /etc/fyrwall/config.yaml. Every key is optional with a sensible default, and FYRWALL_* environment variables override the file.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "FYRwall reads /etc/fyrwall/config.yaml. Every key is optional with a sensible default, and FYRWALL_* environment variables override the file."
+        },
+        {
+          "type": "paragraph",
+          "text": "Validate any config before restarting:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "fyrwall config validate --config /etc/fyrwall/config.yaml"
+        },
+        {
+          "type": "heading",
+          "text": "Full example"
+        },
+        {
+          "type": "paragraph",
+          "text": "The packaged packaging/config.example.yaml documents every key with its default:"
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "text": "# FYRwall default configuration.\n# Place at /etc/fyrwall/config.yaml. Every key is optional; values below\n# are the defaults. FYRWALL_* environment variables override this file.\n\nserver:\n  bind: \"127.0.0.1\"      # loopback by default; non-loopback without TLS is refused\n  port: 7443\n  public_url: \"\"\n  trusted_proxies: []    # only list proxies you control\n\ntls:\n  enabled: false\n  cert_file: \"\"\n  key_file: \"\"\n\ndatabase:\n  driver: \"sqlite\"       # sqlite | postgres\n  sqlite_path: \"/var/lib/fyrwall/fyrwall.db\"\n  postgres_dsn: \"\"\n\nfirewall:\n  backend: \"auto\"                        # auto | ufw | iptables\n  safe_apply_timeout_seconds: 60\n  allow_write_on_manager_conflict: false # explicit acknowledgment only\n\nservice:\n  autostart: true\n\nlogging:\n  level: \"info\"          # debug | info | warn | error | fatal\n  format: \"json\"         # json | console\n  file_enabled: true\n  file_path: \"/var/log/fyrwall/fyrwall.log\"\n\nrestore_points:\n  auto_enabled: true\n  retain_automatic: 50\n  retain_manual: 20\n  retention_days: 365\n\nsecurity:\n  session_idle_timeout_minutes: 30\n  login_rate_limit_per_minute: 5\n\nagent:\n  server_url: \"\"          # set on remote targets, e.g. https://fw.example.com\n  enrollment_token: \"\"    # prefer FYRWALL_AGENT_ENROLLMENT_TOKEN for first boot\n  credential_file: \"/var/lib/fyrwall/agent-credential.json\"\n  id_file: \"/var/lib/fyrwall/agent-id\"\n  display_name: \"\"\n  labels: []\n  groups: []\n  site: \"\""
+        },
+        {
+          "type": "heading",
+          "text": "Key reference"
+        },
+        {
+          "type": "heading",
+          "text": "Server",
+          "level": 3
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "bind: loopback by default. A non-loopback bind without TLS is refused unless FYRWALL_ALLOW_INSECURE_BIND=true.",
+            "public_url: your external URL, for links and agent enrollment.",
+            "trusted_proxies: reverse proxies allowed to set client IP headers."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "TLS",
+          "level": 3
+        },
+        {
+          "type": "paragraph",
+          "text": "enabled: false by default. TLS 1.2+ when enabled. Security headers are always on regardless."
+        },
+        {
+          "type": "heading",
+          "text": "Database",
+          "level": 3
+        },
+        {
+          "type": "paragraph",
+          "text": "driver: \"sqlite\" (pure-Go driver, WAL, single-writer pooling) is the storage engine. The schema also accepts driver: \"postgres\" with a required postgres_dsn; SQLite remains the supported default."
+        },
+        {
+          "type": "heading",
+          "text": "Firewall",
+          "level": 3
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "backend: auto detects UFW or iptables; explicit ufw or iptables pins an adapter.",
+            "safe_apply_timeout_seconds: seconds before a connectivity-breaking change rolls back automatically.",
+            "allow_write_on_manager_conflict: explicit acknowledgment only."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Restore points",
+          "level": 3
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "auto_enabled: snapshot before every mutation.",
+            "retain_automatic / retain_manual / retention_days: retention policy."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Security",
+          "level": 3
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "session_idle_timeout_minutes: idle session expiry.",
+            "login_rate_limit_per_minute: login throttling."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Agent and fleet",
+          "level": 3
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "text": "agent:\n  server_url: \"\"          # set on remote targets, e.g. https://fw.example.com\n  enrollment_token: \"\"    # prefer FYRWALL_AGENT_ENROLLMENT_TOKEN for first boot\n  credential_file: \"/var/lib/fyrwall/agent-credential.json\"\n  id_file: \"/var/lib/fyrwall/agent-id\"\n  display_name: \"\"\n  labels: []\n  groups: []\n  site: \"\""
+        },
+        {
+          "type": "heading",
+          "text": "Logging"
+        },
+        {
+          "type": "paragraph",
+          "text": "level accepts debug | info | warn | error | fatal; format accepts json | console. Server logs are 0640, size- and age-bounded, with secret redaction. Agent logs are AES-256-GCM encrypted at rest."
+        },
+        {
+          "type": "heading",
+          "text": "Environment overrides"
+        },
+        {
+          "type": "paragraph",
+          "text": "FYRWALL_SERVER_BIND=127.0.0.1 FYRWALL_SERVER_PORT=7443 FYRWALL_DB_SQLITE_PATH=/var/lib/fyrwall/fyrwall.db FYRWALL_LOG_LEVEL=info FYRWALL_FIREWALL_BACKEND=auto FYRWALL_TLS_ENABLED=false FYRWALL_TLS_CERT=/path/to/cert.pem FYRWALL_TLS_KEY=/path/to/key.pem FYRWALL_SAFE_APPLY_TIMEOUT=60 FYRWALL_ALLOW_INSECURE_BIND=false FYRWALL_AGENT_SERVER_URL=https://fw.example.com FYRWALL_AGENT_ENROLLMENT_TOKEN= Passwords and tokens arrive via the environment or secret-file references, never via command-line arguments. The initial super admin password is chosen in the web setup wizard on first boot, not provisioned via env."
+        },
+        {
+          "type": "heading",
+          "text": "Encrypted config at rest"
+        },
+        {
+          "type": "paragraph",
+          "text": "Config is stored encrypted (FYRCFG1 format) with AES-256-GCM and a root-owned 0600 keyfile, with tamper detection and a one-time plaintext migration. Writes go through the authenticated web UI only. Next: Operation · Safety and Restore Points"
+        }
+      ]
+    },
+    {
+      "slug": "docker",
+      "title": "Running FYRwall in Docker",
+      "summary": "docker run -d --name fyrwall \\ -p 127.0.0.1:7443:7443 \\ -v fyrwall-data:/var/lib/fyrwall \\ -v fyrwall-logs:/var/log/fyrwall \\ ghcr.io/potenfyr-studios/fyrwall:latest Web UI: http://127.0.0.1:7443",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Quick start"
+        },
+        {
+          "type": "paragraph",
+          "text": "docker run -d --name fyrwall \\ -p 127.0.0.1:7443:7443 \\ -v fyrwall-data:/var/lib/fyrwall \\ -v fyrwall-logs:/var/log/fyrwall \\ ghcr.io/potenfyr-studios/fyrwall:latest Web UI: http://127.0.0.1:7443"
+        },
+        {
+          "type": "heading",
+          "text": "Compose (server + host agent bridge)"
+        },
+        {
+          "type": "paragraph",
+          "text": "The repo ships docker-compose.yml with two services:"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "server: the web/API, containerized, no special privileges",
+            "agent: host-networked with NET_ADMIN, talking to the real host firewall and exposing the typed Unix socket over a shared volume The server consumes the shared typed Unix socket. Only the agent container has the host network namespace and firewall capabilities. docker compose up -d"
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Remote agents",
+          "level": 3
+        },
+        {
+          "type": "paragraph",
+          "text": "Remote agents accept a central URL and keep the local Unix socket private: FYRWALL_AGENT_ENROLLMENT_TOKEN='' \\ fyrwall agent --server https://fw.example.com Agents dial out, so managed hosts need no inbound management port. Production deployments require TLS. Per-agent credentials, ordered updates, state hashes, durable commands, and reconnect reconciliation are built in."
+        },
+        {
+          "type": "heading",
+          "text": "Why the agent needs host network + NET_ADMIN",
+          "level": 3
+        },
+        {
+          "type": "paragraph",
+          "text": "A container cannot see or mutate the host firewall namespaces. The agent sidecar therefore runs with the host network namespace and NET_ADMIN/NET_RAW caps - but still only through the typed allowlisted socket API, never raw commands."
+        },
+        {
+          "type": "heading",
+          "text": "Security notes"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Bind to loopback or an explicit interface, not 0.0.0.0, unless TLS or a proxy fronts the container",
+            "The bundled config uses FYRWALL_ALLOW_INSECURE_BIND=true because the container default bind is wide; put TLS in front for real exposure",
+            "Volumes keep the database, restore points and logs across upgrades Next: Configuration · Updating"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "extensions-guide",
+      "title": "Writing FYRwall Extensions - Developer Guide",
+      "summary": "Unknown or forbidden capabilities are rejected outright (exec, firewall.write, users.manage, credentials.read, pki.sign and friends can never be granted); Panels may not request iframe allow-same-origin; Channel types limited to webhook, ntfy, gotify, discord; Check types limited to http, tcp, file - no command execution; Asset digest is computed and displayed at install for tamper evidence",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Structure"
+        },
+        {
+          "type": "code",
+          "language": "text",
+          "text": "my-extension/\n  extension.yaml   # manifest (required)\n  assets/          # optional static files for panels"
+        },
+        {
+          "type": "heading",
+          "text": "Manifest reference"
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "text": "id: acme-dash            # lowercase-dash, unique name\nname: ACME Dashboard\nversion: 1.2.0\nauthor: Acme\nhomepage: https://acme.example\nmin_app: 0.1.0\n\ncapabilities:            # every entry needs admin grant at install\n  - dashboard.widget\n  - notify.channel\n  - diagnostics.check\n  - rules.template\n  - events.enrich\n  - ui.panel\n  - firewall.status.read\n  - events.read\n\nwidgets:                 # dashboard cards, schema-driven\n  - id: wan-load\n    title: WAN load\n    kind: metric         # metric | gauge | table | status\n    size: medium         # small | medium | wide\n    source: firewall.status\n    refresh_seconds: 30\n\nnotify_channels:         # typed outbound only\n  - id: ops-webhook\n    type: webhook        # webhook | ntfy | gotify | discord\n    url: https://hooks.example/fyrwall\n    min_severity: warning\n\nchecks:                  # declarative probes, no commands\n  - id: portal-http\n    name: Portal reachable\n    type: http           # http | tcp | file\n    target: https://portal.example/health\n    timeout_seconds: 5\n    expect: 200\n\ntemplates:               # extra rule template packs\n  - id: acme-baseline\n    name: ACME baseline\n    description: Standard office rules\n    rules_json: '[{\"direction\":\"in\",\"action\":\"allow\",\"protocol\":\"tcp\",\"destination_port\":\"443\"}]'\n\npanels:                  # sandboxed static UI (iframe, no same-origin)\n  - id: acme-panel\n    title: ACME panel\n    entry: assets/panel.html\n    sandbox: allow-scripts"
+        },
+        {
+          "type": "heading",
+          "text": "Install"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "sudo fyrwall extension install ./my-extension   # prompts y/N per capability\nsudo fyrwall extension list"
+        },
+        {
+          "type": "heading",
+          "text": "Hard rules the installer enforces"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Unknown or forbidden capabilities are rejected outright (exec, firewall.write, users.manage, credentials.read, pki.sign and friends can never be granted)",
+            "Panels may not request iframe allow-same-origin",
+            "Channel types limited to webhook, ntfy, gotify, discord",
+            "Check types limited to http, tcp, file - no command execution",
+            "Asset digest is computed and displayed at install for tamper evidence"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Next: FAQ · Troubleshooting"
+        }
+      ]
+    },
+    {
+      "slug": "extensions",
+      "title": "Extensions",
+      "summary": "Extensions add dashboard widgets, notification channels, diagnostics probes, rule templates, event enrichers and sandboxed UI panels.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Extensions add dashboard widgets, notification channels, diagnostics probes, rule templates, event enrichers and sandboxed UI panels."
+        },
+        {
+          "type": "heading",
+          "text": "What extensions are"
+        },
+        {
+          "type": "paragraph",
+          "text": "A directory with extension.yaml (declarative manifest) plus optional static assets. Installed by an administrator; every capability is denied by default and must be granted at install time."
+        },
+        {
+          "type": "heading",
+          "text": "What extensions can never do No code execution on server or agent."
+        },
+        {
+          "type": "paragraph",
+          "text": "No direct firewall mutation. No user management, credentials, PKI or settings access. These are not grantable - the capability does not exist in the system."
+        },
+        {
+          "type": "heading",
+          "text": "Example manifest id:"
+        },
+        {
+          "type": "paragraph",
+          "text": "my-battery-widget name: UPS Battery Widget version: 1.0.0 author: you capabilities: - dashboard.widget widgets: - id: ups-charge title: UPS charge kind: metric size: small source: http.local query: {\"url\": \"http://127.0.0.1:8080/charge\"} refresh_seconds: 30 sudo fyrwall extension install /path/to/my-battery-widget The install step prints the capability list and asks for explicit grants. Denied capabilities simply do not activate."
+        },
+        {
+          "type": "heading",
+          "text": "Distribution Zip the directory; share it."
+        },
+        {
+          "type": "paragraph",
+          "text": "The registry hashes all assets and shows the digest at install so tampering is detectable. Next: Extensions Guide"
+        }
+      ]
+    },
+    {
+      "slug": "faq",
+      "title": "FAQ",
+      "summary": "Yes. Apache-2.0 with Commons Clause: use, modify, self-host freely and embed it inside larger products. What nobody may do is sell FYRwall itself as a standalone paid product. How is this different from Cockpit/Webmin? FYRwall is firewall-focused with transactional safety: conflict detection, lockout prevention, restore points and verified rollback. General-purpose panels manage many things; FYRwall does one thing safely. Does it work behind nginx/Caddy? Yes. Set trusted_proxies and your doma...",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Is FYRwall really free?"
+        },
+        {
+          "type": "paragraph",
+          "text": "Yes. Apache-2.0 with Commons Clause: use, modify, self-host freely and embed it inside larger products. What nobody may do is sell FYRwall itself as a standalone paid product. How is this different from Cockpit/Webmin? FYRwall is firewall-focused with transactional safety: conflict detection, lockout prevention, restore points and verified rollback. General-purpose panels manage many things; FYRwall does one thing safely. Does it work behind nginx/Caddy? Yes. Set trusted_proxies and your domain. The GUI enforces the configured Host when domain binding is on. Can it manage many servers? Yes. Remote agents dial out to the central server, enroll with single-use tokens and per-agent credentials, and synchronize rules, health, ownership, drift hashes, inventory, policy revisions, and command results. Can the central FYRwall server manage its own firewall too? Yes. Install an agent on the same host as the server, then treat that machine as another target. Keep the web/API process unprivileged; only the narrow agent boundary may perform firewall operations. FYRwall should never silently inject an agent. Is fleet synchronization realtime? Yes, using authenticated outbound long polling. Agents report ordered state revisions and hashes; commands usually arrive within one polling round trip. Pending results survive agent restarts, while stale deliveries are reconciled. mTLS client certificates rotate automatically before expiry and can be revoked per agent from the Fleet page. What if the agent dies? The web server stays up, shows the agent offline, disables writes and gives recovery steps. Firewall rules on the host are untouched. Does it send data anywhere? No. Telemetry, analytics and update checks are off by default. When you enable update checks, the only request is one manifest GET. Which distros? Debian/Ubuntu, RHEL/Rocky/Alma, Fedora, SUSE, Arch, Alpine, Void, Gentoo - anything Go binaries run on. glibc and musl. Seven CPU architectures. Can I break my firewall with it? The product is designed so that is hard: risky changes are blocked, every apply has a snapshot + verify + rollback, and safe-apply timers undo connectivity-breaking changes automatically. Uninstall cleanly? fyrwall uninstall Or from a repo checkout: sudo sh packaging/uninstall.sh --all --purge Removes binaries, units, user, data, logs. Your firewall rules are never touched by FYRwall install or uninstall. Can I use FYRwall commercially? Yes, with one rule. You may embed FYRwall as a feature inside a larger product or service, including paid ones. You may not sell FYRwall itself: no charging for the software, no paid managed hosting of FYRwall alone, no paid support whose value is FYRwall itself. Where do I put the license notice? Keep the LICENSE file and attribution in your distribution. If you redistribute, your license notice must include the Commons Clause condition alongside Apache-2.0. Next: License · Installation"
+        }
+      ]
+    },
+    {
+      "slug": "installation",
+      "title": "Installation",
+      "summary": "FYRwall is Linux-only (systemd recommended, works without it). Three supported install methods, all served from GitHub Releases; every method installs the same single static binary and never touches your firewall rules.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "FYRwall is Linux-only (systemd recommended, works without it). Three supported install methods, all served from GitHub Releases; every method installs the same single static binary and never touches your firewall rules."
+        },
+        {
+          "type": "heading",
+          "text": "Requirements"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Linux (any distro with glibc or musl; the binary is static, CGO_ENABLED=0)",
+            "amd64, arm64, arm, 386, ppc64le, s390x or riscv64",
+            "curl or wget (installer only)",
+            "Optional: systemd for the hardened units, a desktop environment for the tray/app-menu entry"
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Method 1, installer script (recommended)"
+        },
+        {
+          "type": "heading",
+          "text": "One-liner",
+          "level": 3
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "curl -fsSL https://docs.potenfyr.in/fyrwall-install.sh | sudo sh"
+        },
+        {
+          "type": "paragraph",
+          "text": "Same script, straight from GitHub Releases:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "curl -fsSL https://github.com/PotenFYR-Studios/FYRwall/releases/latest/download/install.sh | sudo sh"
+        },
+        {
+          "type": "heading",
+          "text": "Review-first (safer)",
+          "level": 3
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "curl -fLo install-fyrwall.sh https://github.com/PotenFYR-Studios/FYRwall/releases/latest/download/install.sh\nless install-fyrwall.sh\nsudo sh install-fyrwall.sh"
+        },
+        {
+          "type": "paragraph",
+          "text": "(The docs-domain URL https://docs.potenfyr.in/fyrwall-install.sh serves the identical file.)"
+        },
+        {
+          "type": "heading",
+          "text": "What the installer does",
+          "level": 3
+        },
+        {
+          "type": "steps",
+          "items": [
+            "Checks for Linux and maps the architecture (amd64, arm64, arm, 386, ppc64le, s390x, riscv64)",
+            "Creates the unprivileged fyrwall service account",
+            "Installs the binary: local tarball first, then dist/fyrwall, then a checksum-verified release download",
+            "Installs the config (existing config is never overwritten) and registers the desktop entry",
+            "Installs the hardened systemd units",
+            "Verifies checksums when available",
+            "Runs non-destructive preflight checks The installer NEVER touches your firewall rules. Uninstall: sudo sh packaging/uninstall.sh --all [--purge] or fyrwall uninstall."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Installer environment variables",
+          "level": 3
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Variable",
+            "Default",
+            "Effect"
+          ],
+          "rows": [
+            [
+              "FYRWALL_VERSION",
+              "latest release",
+              "Pin a version: FYRWALL_VERSION=0.1.0 (with or without the v prefix)"
+            ],
+            [
+              "FYRWALL_PREFIX",
+              "/usr/local",
+              "Install prefix; binaries go to $FYRWALL_PREFIX/bin (/usr/bin when prefix is /usr)"
+            ],
+            [
+              "FYRWALL_NO_DOWNLOAD",
+              "unset",
+              "Set to 1 to forbid release downloads; local tarball or dist/fyrwall only (air-gap enforcement)"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Pinned or offline install:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "FYRWALL_VERSION=0.1.0 sudo -E sh install.sh\nFYRWALL_NO_DOWNLOAD=1 sudo -E sh install.sh   # local tarball or dist/fyrwall only"
+        },
+        {
+          "type": "heading",
+          "text": "Air-gapped hosts",
+          "level": 3
+        },
+        {
+          "type": "paragraph",
+          "text": "On a connected machine, download install.sh, the tarball for your arch and SHA256SUMS from the latest release (https://github.com/PotenFYR-Studios/FYRwall/releases/latest), copy all three into one directory on the target host, then: tar -xzf fyrwall_linux.tar.gz grep \"fyrwall_linux.tar.gz\" SHA256SUMS | sha256sum -c - FYRWALL_NO_DOWNLOAD=1 FYRWALL_VERSION= sudo -E sh install.sh The installer prefers the extracted fyrwall_<version>_linux_<arch>/ directory next to the script. sudo -E is required so the variables survive sudo's env_reset; pin FYRWALL_VERSION because an offline directory has no VERSION file to read."
+        },
+        {
+          "type": "heading",
+          "text": "Method 2, manual tarball from GitHub Releases Grab assets from the"
+        },
+        {
+          "type": "paragraph",
+          "text": "latest release (https://github.com/PotenFYR-Studios/FYRwall/releases/latest): curl -fLO https://github.com/PotenFYR-Studios/FYRwall/releases/latest/download/fyrwall_0.1.0_linux_amd64.tar.gz curl -fLO https://github.com/PotenFYR-Studios/FYRwall/releases/latest/download/SHA256SUMS grep \"fyrwall_0.1.0_linux_amd64.tar.gz\" SHA256SUMS | sha256sum -c - tar -xzf fyrwall_0.1.0_linux_amd64.tar.gz sudo install -d -m 0750 /etc/fyrwall sudo install -m 0755 fyrwall_0.1.0_linux_amd64/fyrwall /usr/local/bin/fyrwall sudo install -m 0640 fyrwall_0.1.0_linux_amd64/config.example.yaml /etc/fyrwall/config.yaml sudo install -m 0644 fyrwall_0.1.0_linux_amd64/packaging/systemd/*.service /etc/systemd/system/ sudo systemctl daemon-reload (Adjust the version/arch in the filenames; uname -m tells you yours, x86_64 → amd64, aarch64 → arm64.)"
+        },
+        {
+          "type": "heading",
+          "text": "Method 3."
+        },
+        {
+          "type": "paragraph",
+          "text": "Docker docker run -d --name fyrwall \\ -p 127.0.0.1:7443:7443 \\ -v fyrwall-data:/var/lib/fyrwall \\ ghcr.io/potenfyr-studios/fyrwall:latest Full guide including the server + host-agent topology: Docker."
+        },
+        {
+          "type": "heading",
+          "text": "First boot"
+        },
+        {
+          "type": "paragraph",
+          "text": "sudo systemctl enable --now fyrwall-agent fyrwall-server Open http://127.0.0.1:7443: the one-time setup wizard creates the super admin account and its password right in the browser. Without systemd, run sudo fyrwall agent and fyrwall server (or the tray: fyrwall tray). Re-running any install method is a safe in-place upgrade. Next: Configuration · Operation · Updating"
+        }
+      ]
+    },
+    {
+      "slug": "license",
+      "title": "License:",
+      "summary": "what you can and cannot do FYRwall is free software under Apache-2.0 with Commons Clause (the Commons Clause License Condition v1.0). In plain terms:",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "what you can and cannot do FYRwall is free software under Apache-2.0 with Commons Clause (the Commons Clause License Condition v1.0). In plain terms:"
+        },
+        {
+          "type": "heading",
+          "text": "What you can do"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Use FYRwall for any purpose, personal or commercial, for free",
+            "Fork it, modify it, study it, redistribute it",
+            "Self-host it for yourself, your company, or your clients",
+            "Embed it as a feature inside a larger product or service, including a paid one",
+            "Build paid products and services around it: consulting, integrations, plugins, tooling, supporting infrastructure"
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "What you cannot do"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Sell FYRwall itself: no charging for the software or a copy of it",
+            "Offer a paid product or service whose value derives entirely or substantially from the software's functionality (this includes paid managed hosting of FYRwall alone)",
+            "Use the FYRwall or PotenFYR names, logos or trademarks to imply endorsement - your fork or integration is yours, not ours If FYRwall is a minor feature of something bigger that you sell, you are fine. The line is about selling the firewall manager itself."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Attribution If you redistribute"
+        },
+        {
+          "type": "paragraph",
+          "text": "FYRwall (or a modified version), your distribution must carry the license notices, and those notices must include the Commons Clause condition alongside the Apache-2.0 text. Keep the LICENSE (https://github.com/PotenFYR-Studios/FYRwall/blob/master/LICENSE) (plus the COMMONS-CLAUSE (https://github.com/PotenFYR-Studios/FYRwall/blob/master/COMMONS-CLAUSE) file) file with your distribution."
+        },
+        {
+          "type": "heading",
+          "text": "Why this license The Commons Clause draws one bright line:"
+        },
+        {
+          "type": "paragraph",
+          "text": "FYRwall stays free and open, and nobody resells it as-is. Everything else - including commercial use as a component of your own product - is encouraged. The LICENSE (https://github.com/PotenFYR-Studios/FYRwall/blob/master/LICENSE) (plus the COMMONS-CLAUSE (https://github.com/PotenFYR-Studios/FYRwall/blob/master/COMMONS-CLAUSE) file) file is the authoritative legal text; this page is the plain-English version. Questions or a commercial exception? Reach the org at https://potenfyr.in/."
+        }
+      ]
+    },
+    {
+      "slug": "operation",
+      "title": "Operating FYRwall",
+      "summary": "Open the web UI at http://127.0.0.1:7443 (or your configured domain); The dashboard shows health, backend, policy owner and rule count; Rules page: read, search and validate rules; apply changes transactionally; Health page: live component status; Notifications: persistent, deduplicated issues with remediation hints",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Daily workflow"
+        },
+        {
+          "type": "steps",
+          "items": [
+            "Open the web UI at http://127.0.0.1:7443 (or your configured domain)",
+            "The dashboard shows health, backend, policy owner and rule count",
+            "Rules page: read, search and validate rules; apply changes transactionally",
+            "Health page: live component status",
+            "Notifications: persistent, deduplicated issues with remediation hints"
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "CLI essentials"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "fyrwall status        # firewall + ownership summary\nfyrwall doctor        # read-only diagnostics\nfyrwall preflight     # diagnostics + backend detection\nfyrwall restore list  # list restore points\nfyrwall restore create  # manual restore point"
+        },
+        {
+          "type": "heading",
+          "text": "Tray and desktop integration"
+        },
+        {
+          "type": "paragraph",
+          "text": "On desktop Linux with a tray: FYRwall appears in the system tray after fyrwall setup enables it, with menu entries: Open Web UI, Restart services, Stop, Quit. It is also registered in your application menu and can be removed like any app (fyrwall uninstall or the uninstaller script)."
+        },
+        {
+          "type": "heading",
+          "text": "Users and roles"
+        },
+        {
+          "type": "paragraph",
+          "text": "Roles: super admin, admin, operator, auditor, viewer. Admins manage users under Users & Access: create, disable, reset passwords, revoke sessions. All actions are audited."
+        },
+        {
+          "type": "heading",
+          "text": "Restore points"
+        },
+        {
+          "type": "paragraph",
+          "text": "Created automatically before every change. Retention: 50 automatic, 20 manual by default, both configurable. Restoring shows a diff first and snapshots current state before restoring."
+        },
+        {
+          "type": "paragraph",
+          "text": "Next: Extensions · Troubleshooting"
+        }
+      ]
+    },
+    {
+      "slug": "project-reference",
+      "title": "FYRwall reference",
+      "summary": "A clean GUI over ufw and iptables for Linux servers, without ever running the web server as root, without shell interpolation anywhere, and never a single firewall mutation without a restore point and a rollback path.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "A clean GUI over ufw and iptables for Linux servers, without ever running the web server as root, without shell interpolation anywhere, and never a single firewall mutation without a restore point and a rollback path."
+        },
+        {
+          "type": "heading",
+          "text": "What it does"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Browser GUI for firewalls - rules, interfaces, zones and NAT visible and editable from the browser with instant feedback from the actual firewall.",
+            "Zero-root web tier - the web UI runs as an unprivileged user; privileged mutations happen through a small, auditable root-side helper.",
+            "Restore points - every mutation snapshots the previous ruleset first; one click rolls any change back.",
+            "No shell interpolation - inputs are parsed into structured commands and executed through typed helpers; there is no string concatenation into sudo calls anywhere.",
+            "Extensions system - integrate fail2ban-style log ingest, WireGuard node tables and custom watchers as first-class UI surfaces."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Who it is for"
+        },
+        {
+          "type": "paragraph",
+          "text": "Server admins who want real firewall visibility without memorizing iptables chains, teams that need shared-but-auditable change management (every edit has author, timestamp and rollback), and anyone tired of giving their management panel root."
+        },
+        {
+          "type": "heading",
+          "text": "Getting started"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "curl -fsSL https://github.com/PotenFYR-Studios/FYRwall/releases/latest/download/install.sh | sudo sh"
+        },
+        {
+          "type": "paragraph",
+          "text": "Same script, straight from GitHub Releases - installs the single static binary and never touches your rules. Default web UI: http://localhost:8080 (adjust with the config file). The first signup becomes the admin."
+        },
+        {
+          "type": "heading",
+          "text": "Architecture in one minute"
+        },
+        {
+          "type": "paragraph",
+          "text": "The Go web server (unprivileged) talks to fyrwalld helper (root, minimal surface) over a strict local protocol: structured JSON, no shell, and every mutation validated against the live ruleset's snapshot. Backups live next to the database with timestamps; the UI exposes a timeline of every change with the exact diff returned to the firewall."
+        },
+        {
+          "type": "heading",
+          "text": "Where the detail lives"
+        },
+        {
+          "type": "paragraph",
+          "text": "The sidebar covers installation methods, the full configuration manual, docker mode, the operations handbook (backups, updates, logs), the extensions SDK and the security/safety model that explains exactly what runs as root and why the rest does not."
+        },
+        {
+          "type": "heading",
+          "text": "Links"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Source: github.com/PotenFYR-Studios/FYRwall (https://github.com/PotenFYR-Studios/FYRwall)",
+            "Releases and installers: github.com/PotenFYR-Studios/FYRwall/releases (https://github.com/PotenFYR-Studios/FYRwall/releases)"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "releases",
+      "title": "Releases and",
+      "summary": "CI Builds Every FYRwall release is built automatically by CI. A release ships three ways to install, installer script, standalone tarballs, and container images, plus SHA-256 checksums for everything.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "CI Builds Every FYRwall release is built automatically by CI. A release ships three ways to install, installer script, standalone tarballs, and container images, plus SHA-256 checksums for everything."
+        },
+        {
+          "type": "heading",
+          "text": "What a release contains"
+        },
+        {
+          "type": "paragraph",
+          "text": "Every GitHub Release for vX.Y.Z carries these assets:"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Asset",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "install.sh",
+              "Installer/updater script, byte-identical to the one served at https://docs.potenfyr.in/fyrwall-install.sh (both are synced from packaging/install.sh)"
+            ],
+            [
+              "uninstall.sh",
+              "Clean removal script (--all, --all --purge)"
+            ],
+            [
+              "fyrwall_X.Y.Z_linux_<arch>.tar.gz",
+              "Standalone build per architecture: binary + config example + systemd units + README + LICENSE"
+            ],
+            [
+              "SHA256SUMS",
+              "SHA-256 manifest covering every asset above"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Supported architectures: amd64, arm64, arm, 386, ppc64le, s390x, riscv64. Docker images (amd64 + arm64) are pushed to ghcr.io/potenfyr-studios/fyrwall in parallel by the Docker workflow."
+        },
+        {
+          "type": "heading",
+          "text": "How CI builds a release"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Event",
+            "What happens"
+          ],
+          "rows": [
+            [
+              "version tag vX.Y.Z",
+              "Full release: the release is (re)created with changelog, tarballs, installers and checksums; the :vX.Y.Z image tag is pushed on top of the rolling tags"
+            ],
+            [
+              "push to master",
+              "Same-version refresh: all release artifacts are rebuilt and replace the current version's release assets in place; notes are regenerated plus a single build line; container images are refreshed"
+            ],
+            [
+              "push to docs/**",
+              "Docs site auto-deploys to GitHub Pages"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Same-version replace semantics",
+          "level": 3
+        },
+        {
+          "type": "paragraph",
+          "text": "The release pipeline is idempotent, it never creates duplicate releases:"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Re-pushing a version tag (v0.1.0 again, or a moved tag): the existing release for that tag is deleted (assets included; the git tag itself is kept) and recreated from scratch. Builds and changelog are fully replaced.",
+            "Push to master while the VERSION file is unchanged: all release assets are rebuilt and clobbered in place (--clobber), and the release notes are regenerated from CHANGELOG.md plus a single build line naming the commit. Repeated refreshes never accumulate build lines.",
+            "Push to master with no existing release: nothing is published. A new release always requires a version-bump tag; CI logs a notice and exits cleanly.",
+            "Manual re-run: use Re-run all jobs on a past run or the workflow's Run workflow button (workflow_dispatch)."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Installing from a release"
+        },
+        {
+          "type": "heading",
+          "text": "Installer script (recommended)",
+          "level": 3
+        },
+        {
+          "type": "paragraph",
+          "text": "curl -fsSL https://github.com/PotenFYR-Studios/FYRwall/releases/latest/download/install.sh | sudo sh Review-first variant: curl -fLo install-fyrwall.sh https://github.com/PotenFYR-Studios/FYRwall/releases/latest/download/install.sh less install-fyrwall.sh sudo sh install-fyrwall.sh The installer resolves the latest release, downloads the tarball for your architecture, verifies it against SHA256SUMS and installs. Pinning, offline and air-gapped installs are documented in Installation."
+        },
+        {
+          "type": "heading",
+          "text": "Manual tarball install",
+          "level": 3
+        },
+        {
+          "type": "paragraph",
+          "text": "cd grep \"fyrwall_linux.tar.gz\" SHA256SUMS | sha256sum -c"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "tar -xzf fyrwall_linux.tar.gz sudo install -d -m 0750 /etc/fyrwall sudo install -m 0755 fyrwall_linux/fyrwall /usr/local/bin/fyrwall sudo install -m 0640 fyrwall_linux/config.example.yaml /etc/fyrwall/config.yaml sudo install -m 0644 fyrwall_linux/packaging/systemd/*.service /etc/systemd/system/ sudo systemctl daemon-reload"
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Container images",
+          "level": 3
+        },
+        {
+          "type": "paragraph",
+          "text": "docker pull ghcr.io/potenfyr-studios/fyrwall:latest pinned release tag, pushed on version-bump tags only: docker pull ghcr.io/potenfyr-studios/fyrwall:v0.1.0 See Docker for run commands and the server + agent topology."
+        },
+        {
+          "type": "heading",
+          "text": "Verifying a release"
+        },
+        {
+          "type": "paragraph",
+          "text": "Every release asset is covered by SHA256SUMS. Verify a single downloaded asset (the same pattern the installer uses): grep \"fyrwall_linux.tar.gz\" SHA256SUMS | sha256sum -c - To verify everything at once, download all assets into one directory first: sha256sum -c SHA256SUMS The installer verifies the tarball checksum automatically and refuses an unverified install. See the security model for how FYRwall handles trust boundaries, and Updating for the in-tool update path."
+        },
+        {
+          "type": "heading",
+          "text": "Version, tag and image matrix"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Version file",
+            "Tag pushed",
+            "GitHub Release",
+            "Container tags"
+          ],
+          "rows": [
+            [
+              "0.1.0, unchanged",
+              "none",
+              "assets refreshed in place, notes get a build line",
+              ":latest, :0.1.0, :<short-sha> refreshed"
+            ],
+            [
+              "bumped to 0.2.0",
+              "v0.2.0",
+              "new release created",
+              ":latest, :0.2.0, :<short-sha>, :v0.2.0 pushed"
+            ],
+            [
+              "bumped to 0.2.0, tag not yet pushed",
+              "none",
+              "unchanged",
+              ":latest, :0.2.0, :<short-sha> refreshed; release v0.1.0 untouched"
+            ],
+            [
+              "tag re-pushed / moved",
+              "v0.1.0",
+              "deleted and recreated (builds + changelog replaced)",
+              "same as a fresh tag build"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "The raw-version image tag (:0.1.0) is pushed on every build, so the rolling :latest and version tag always track the tip of master, while :vX.Y.Z pins an exact release. Next: Installation · Updating"
+        }
+      ]
+    },
+    {
+      "slug": "safety",
+      "title": "Safety and",
+      "summary": "Restore Points FYRwall treats every firewall mutation as a transaction. The same pipeline runs for every change, every time: authorize, lock, validate, conflict check, snapshot, apply, re-read, verify (hash compare), commit metadata, release lock Any failure after the snapshot step triggers automatic rollback. A failed rollback raises a critical notification - it is never reported as a silent success.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Restore Points FYRwall treats every firewall mutation as a transaction. The same pipeline runs for every change, every time: authorize, lock, validate, conflict check, snapshot, apply, re-read, verify (hash compare), commit metadata, release lock Any failure after the snapshot step triggers automatic rollback. A failed rollback raises a critical notification - it is never reported as a silent success."
+        },
+        {
+          "type": "heading",
+          "text": "Structural validation"
+        },
+        {
+          "type": "paragraph",
+          "text": "Before anything touches the firewall, the rule model is checked for CIDR errors, invalid ports, family mismatches, interface names and loopback safety. Conflicts are reported with severity levels and remediation hints: - duplicate rules"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "shadowed rules",
+            "allow/deny overlap",
+            "SSH lockout risk",
+            "management-port lockout Critical conflicts (SSH lockout, loopback denial) hard-block the apply at the validation layer."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Ownership gating FYRwall detects who owns the firewall:"
+        },
+        {
+          "type": "paragraph",
+          "text": "UFW, iptables-legacy, iptables-nft, firewalld, native nftables, multiple conflicting managers, none or unknown. Writes are blocked on conflict until an admin explicitly acknowledges. Nothing is ever disabled silently."
+        },
+        {
+          "type": "heading",
+          "text": "Restore points"
+        },
+        {
+          "type": "paragraph",
+          "text": "Every change gets an automatic restore point with SHA-256 state hashes. Apply verification re-reads the firewall and compares hashes; a mismatch rolls back automatically. Retention defaults: 50 automatic and 20 manual restore points, 365 days. Tune with restore_points.retain_automatic, retain_manual and retention_days. Create a manual point with fyrwall restore create, list with fyrwall restore list. Restoring from the web UI shows a diff first and snapshots current state before restoring."
+        },
+        {
+          "type": "heading",
+          "text": "Safe apply timer"
+        },
+        {
+          "type": "paragraph",
+          "text": "Connectivity-breaking changes are undone automatically after firewall.safe_apply_timeout_seconds (60 by default), so an admin can reach the host over SSH to confirm or adjust."
+        },
+        {
+          "type": "heading",
+          "text": "When things go wrong Next:"
+        },
+        {
+          "type": "paragraph",
+          "text": "Security Model · Troubleshooting"
+        }
+      ]
+    },
+    {
+      "slug": "security",
+      "title": "Security Model",
+      "summary": "fyrwall-server: unprivileged. Never runs firewall commands.; fyrwall-agent: narrow root service with only NET_ADMIN/NET_RAW capabilities. Accepts typed allowlisted operations; no generic command or shell endpoint.; Agent socket: Unix socket 0660 in a root-owned, service-group 0750 directory, strictly allowlisted typed operations. No generic exec API exists anywhere.",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Privilege separation"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "fyrwall-server: unprivileged. Never runs firewall commands.",
+            "fyrwall-agent: narrow root service with only NET_ADMIN/NET_RAW capabilities. Accepts typed allowlisted operations; no generic command or shell endpoint.",
+            "Agent socket: Unix socket 0660 in a root-owned, service-group 0750 directory, strictly allowlisted typed operations. No generic exec API exists anywhere."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Authentication"
+        },
+        {
+          "type": "paragraph",
+          "text": "Argon2id password hashing (constant-time verify), server-side sessions with secure cookies, CSRF tokens on all mutations, per-IP login rate limiting, session revocation on password change."
+        },
+        {
+          "type": "heading",
+          "text": "Transport"
+        },
+        {
+          "type": "paragraph",
+          "text": "TLS 1.2+ when enabled; security headers always (CSP frame-ancestors none, nosniff, no-referrer). Remote agent traffic uses mTLS client certificates plus per-agent bearer credentials. Certificates rotate automatically and are individually revocable; raw credentials stay on agents and server stores hashes. Domain binding rejects foreign Host headers."
+        },
+        {
+          "type": "heading",
+          "text": "Logs are protected Server logs:"
+        },
+        {
+          "type": "paragraph",
+          "text": "0640, service-group readable only. Agent logs: AES-256-GCM encrypted at rest with a host-local 0600 key. Only the web admin can read logs through the authenticated API. Retention bounds every log by size (50 MiB x 5 backups x 30 days default) so disk can never fill."
+        },
+        {
+          "type": "heading",
+          "text": "Secrets Never logged, never in diagnostics bundles, never on argv."
+        },
+        {
+          "type": "paragraph",
+          "text": "Passwords and tokens travel via environment or secret files (env:, file: refs)."
+        },
+        {
+          "type": "heading",
+          "text": "What extensions can never do"
+        },
+        {
+          "type": "paragraph",
+          "text": "No execution, no direct firewall mutation, no user management, no credential or key access. Extensions are declarative and capability-scoped, denied by default, granted by an admin at install. Next: Safety and Restore Points · Extensions"
+        }
+      ]
+    },
+    {
+      "slug": "troubleshooting",
+      "title": "Troubleshooting",
+      "summary": "systemctl status fyrwall-server fyrwall doctor Check the bind address (default 127.0.0.1 only) and port conflicts.",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Web UI unreachable"
+        },
+        {
+          "type": "paragraph",
+          "text": "systemctl status fyrwall-server fyrwall doctor Check the bind address (default 127.0.0.1 only) and port conflicts."
+        },
+        {
+          "type": "heading",
+          "text": "Writes blocked (FW_BACKEND_CONFLICT)"
+        },
+        {
+          "type": "paragraph",
+          "text": "Multiple firewall managers are active (e.g. ufw + firewalld). Disable all but one, press Refresh. Resolution is detected and notifications auto-resolve."
+        },
+        {
+          "type": "heading",
+          "text": "I locked myself out over"
+        },
+        {
+          "type": "paragraph",
+          "text": "SSH A change that risks SSH lockout is blocked by default. If you used Safe Apply: the rollback timer restored the previous state after the configured timeout. Otherwise use console access: fyrwall restore list List restore points, then restore from the web UI (it shows a diff first and snapshots current state before restoring). Never reboot blindly - you can lose the restore path."
+        },
+        {
+          "type": "heading",
+          "text": "Agent offline"
+        },
+        {
+          "type": "paragraph",
+          "text": "systemctl status fyrwall-agent fyrwall doctor Agent reconnects with exponential backoff and spools events locally."
+        },
+        {
+          "type": "heading",
+          "text": "Disk usage All logs are size- and age-bounded."
+        },
+        {
+          "type": "paragraph",
+          "text": "Check Settings for retention; default ceiling is ~300 MiB per component."
+        },
+        {
+          "type": "heading",
+          "text": "Password reset"
+        },
+        {
+          "type": "paragraph",
+          "text": "Password changes and resets are managed from the web UI under Users & Access by an administrator. There is no standalone reset-password CLI command; if you cannot reach the UI, use console access and the web UI on the host. Next: FAQ · Operation"
+        }
+      ]
+    },
+    {
+      "slug": "updating",
+      "title": "Updating",
+      "summary": "updates: check_enabled: true manifest_url: /fyrwall/updates.json check_interval_hours: 24 When a new version is released, a persistent notification appears in the web UI with the changelog link. Disabled by default (no telemetry).",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "In-tool notification Enable update checks in Settings or config:"
+        },
+        {
+          "type": "paragraph",
+          "text": "updates: check_enabled: true manifest_url: /fyrwall/updates.json check_interval_hours: 24 When a new version is released, a persistent notification appears in the web UI with the changelog link. Disabled by default (no telemetry)."
+        },
+        {
+          "type": "heading",
+          "text": "Manual update (recommended path) sudo fyrwall update"
+        },
+        {
+          "type": "paragraph",
+          "text": "or: curl -fsSL https://docs.potenfyr.in/fyrwall-install.sh | sudo sh The installer/updater: creates a database backup and firewall restore point, downloads the matching artifact, verifies SHA256SUMS, replaces the binary, runs migrations, restarts services, runs post-update health checks. Your config is never overwritten."
+        },
+        {
+          "type": "heading",
+          "text": "Release builds stay current CI keeps GitHub Releases fresh:",
+          "level": 3
+        },
+        {
+          "type": "paragraph",
+          "text": "while the VERSION file is unchanged, every push to master rebuilds the release assets in place and regenerates the notes (a single build line per version, never accumulating); a version-bump tag creates the next release. The one-liner therefore always fetches the latest verified build. Full replace semantics: Releases and CI Builds."
+        },
+        {
+          "type": "heading",
+          "text": "Rollback a bad update Restore points and DB backups are kept."
+        },
+        {
+          "type": "paragraph",
+          "text": "Reinstall the previous release tarball from GitHub Releases (checksums on file) and restart."
+        },
+        {
+          "type": "heading",
+          "text": "Update checks are opt-in FYRwall update checks are off by default"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "no telemetry. When enabled, the only outbound request is the manifest GET. Next: Releases and CI Builds · Troubleshooting"
+          ]
+        }
+      ]
     }
   ],
   "logo": "assets/logo.png"
